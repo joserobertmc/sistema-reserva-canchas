@@ -271,3 +271,5 @@ def main():
     except KeyboardInterrupt:
         print("\nServidor detenido correctamente.")
         server.server_close()
+if __name__ == "__main__":
+    main()
