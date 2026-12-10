@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistema de Reserva de Canchas — Proyecto 4 (INF-382)</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">RC</div>
+      <div>
+        <h1>Sistema de Reserva de Canchas</h1>
+        <p>Proyecto Final INF-382 • Ingeniería de Software III • QSA &amp; Trazabilidad</p>
+      </div>
+    </div>
+    <div id="user-bar" class="user-bar"></div>
+  </header>
+
+  <main class="container">
+    <!-- Panel de Login (RNF2) -->
+    <section id="login-view" class="login-card hidden">
+      <h2>Acceso Seguro al Sistema (RNF2)</h2>
+      <p class="muted">Las credenciales se verifican mediante PBKDF2-HMAC-SHA256 con sal y sesiones firmadas HMAC.</p>
+      <form id="login-form">
+        <label>Usuario
+          <input type="text" id="login-user" value="admin" required autocomplete="username" />
+        </label>
+        <label>Contraseña
+          <input type="password" id="login-pass" value="Admin123!" required autocomplete="current-password" />
+        </label>
+        <button type="submit" class="btn primary full">Iniciar Sesión</button>
+      </form>
+      <div id="login-msg" class="alert hidden"></div>
+      <div class="demo-hint">
+        <strong>Cuentas de demostración:</strong><br/>
+        Administrador: <code>admin</code> / <code>Admin123!</code> &nbsp;|&nbsp;
+        Operador: <code>operador</code> / <code>Oper123!</code>
+      </div>
+    </section>
+
+    <!-- Panel Principal Autenticado -->
+    <section id="app-view" class="hidden">
+      <!-- KPIs -->
+      <div class="kpi-grid">
+        <div class="kpi-card"><span class="kpi-lbl">Canchas Activas</span><strong id="kpi-canchas">0</strong></div>
+        <div class="kpi-card"><span class="kpi-lbl">Clientes Registrados</span><strong id="kpi-clientes">0</strong></div>
+        <div class="kpi-card"><span class="kpi-lbl">Reservas Activas</span><strong id="kpi-activas">0</strong></div>
+        <div class="kpi-card"><span class="kpi-lbl">Reservas Canceladas</span><strong id="kpi-canceladas">0</strong></div>
+      </div>
+
+      <!-- Tabs de Navegación -->
+      <nav class="tabs">
+        <button class="tab active" data-tab="tab-disponibilidad">Disponibilidad (RF3)</button>
+        <button class="tab" data-tab="tab-reservas">Nueva Reserva (RF2 / RNF1)</button>
+        <button class="tab" data-tab="tab-cancelar">Historial y Cancelación (RF4)</button>
+        <button class="tab" data-tab="tab-clientes">Clientes (RF1)</button>
+        <button class="tab" data-tab="tab-seguridad">Auditoría Segura (RNF2)</button>
+      </nav>
+
+      <div id="global-alert" class="alert hidden"></div>
+
+      <!-- TAB 1: CONSULTAR DISPONIBILIDAD (RF3) -->
+      <div id="tab-disponibilidad" class="tab-panel active card">
+        <div class="card-head">
+          <div>
+            <h2>Consultar Disponibilidad de Canchas (RF3)</h2>
+            <p class="muted">Horario de atención: 08:00 a 22:00. Haz clic en una franja libre para ir a reservarla.</p>
+          </div>
+          <div class="filters">
+            <select id="disp-cancha"></select>
+            <input type="date" id="disp-fecha" />
+            <button id="btn-consultar-disp" class="btn primary">Consultar</button>
+          </div>
+        </div>
+        <div id="disp-grid" class="slot-grid"></div>
+      </div>
+
+      <!-- TAB 2: REGISTRAR RESERVA (RF2 + RNF1) -->
+      <div id="tab-reservas" class="tab-panel card">
+        <h2>Registrar Nueva Reserva (RF2 • Control Anti-Duplicados RNF1)</h2>
+        <p class="muted">Duración permitida: 1 a 4 horas. Reservas de 3 o 4 horas obtienen <strong>10% de descuento</strong> automático.</p>
+        <form id="reserva-form" class="form-grid">
+          <label>Cliente (RF1)
+            <select id="res-cliente" required></select>
+          </label>
+          <label>Cancha
+            <select id="res-cancha" required></select>
+          </label>
+          <label>Fecha de Reserva
+            <input type="date" id="res-fecha" required />
+          </label>
+          <label>Hora Inicio (08:00 - 21:00)
+            <select id="res-inicio" required></select>
+          </label>
+          <label>Hora Fin (09:00 - 22:00)
+            <select id="res-fin" required></select>
+          </label>
+          <div class="summary-box">
+            <span>Estimación de Costo</span>
+            <strong id="res-estimado">Bs. 0.00</strong>
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="btn primary">Confirmar Reserva</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- TAB 3: HISTORIAL Y CANCELAR RESERVA (RF4) -->
+      <div id="tab-cancelar" class="tab-panel card">
+        <div class="card-head">
+          <div>
+            <h2>Gestión y Cancelación de Reservas (RF4)</h2>
+            <p class="muted">Al cancelar una reserva activa, el horario se libera inmediatamente en la grilla de disponibilidad.</p>
+          </div>
+          <div class="filters">
+            <select id="filtro-estado">
+              <option value="">Todas</option>
+              <option value="ACTIVA">Solo Activas</option>
+              <option value="CANCELADA">Solo Canceladas</option>
+            </select>
+            <button id="btn-refrescar-res" class="btn secondary">Actualizar</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th><th>Cliente</th><th>Cancha</th><th>Fecha</th>
+                <th>Horario</th><th>Total (Bs.)</th><th>Estado</th><th>Acción</th>
+              </tr>
+            </thead>
+            <tbody id="tabla-reservas"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 4: REGISTRAR CLIENTES (RF1) -->
+      <div id="tab-clientes" class="tab-panel card">
+        <h2>Registro de Clientes (RF1)</h2>
+        <form id="cliente-form" class="form-grid">
+          <label>Nombre Completo *
+            <input type="text" id="cli-nombre" placeholder="Ej. Ana María Quispe" required />
+          </label>
+          <label>Cédula de Identidad (C.I.) *
+            <input type="text" id="cli-ci" placeholder="Ej. 6543210" required />
+          </label>
+          <label>Teléfono / Celular *
+            <input type="text" id="cli-tel" placeholder="Ej. 71234567" required />
+          </label>
+          <label>Correo Electrónico
+            <input type="email" id="cli-correo" placeholder="Ej. ana@correo.bo" />
+          </label>
+          <div class="form-actions">
+            <button type="submit" class="btn primary">Registrar Cliente</button>
+          </div>
+        </form>
+        <div class="table-wrap" style="margin-top:16px;">
+          <table>
+            <thead>
+              <tr><th>ID</th><th>Nombre</th><th>C.I.</th><th>Teléfono</th><th>Correo</th><th>Fecha Registro</th></tr>
+            </thead>
+            <tbody id="tabla-clientes"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 5: AUDITORÍA Y ALMACENAMIENTO SEGURO (RNF2) -->
+      <div id="tab-seguridad" class="tab-panel card">
+        <h2>Almacenamiento Seguro y Bitácora de Auditoría (RNF2)</h2>
+        <p class="muted">Evidencia técnica de cumplimiento QSA: SQLite parametrizado anti-SQLi, contraseñas hasheadas con PBKDF2-SHA256 + sal, cookies HttpOnly firmadas con HMAC-SHA256.</p>
+        <div class="sec-grid">
+          <div class="sec-box">
+            <h3>Usuarios en Base de Datos (Sin texto plano)</h3>
+            <table>
+              <thead><tr><th>Usuario</th><th>Rol</th><th>Hash PBKDF2-SHA256 (Vista parcial)</th></tr></thead>
+              <tbody id="tabla-sec-users"></tbody>
+            </table>
+          </div>
+          <div class="sec-box">
+            <h3>Últimos Eventos de Auditoría</h3>
+            <table>
+              <thead><tr><th>Fecha/Hora</th><th>Usuario</th><th>Acción</th><th>Detalle</th></tr></thead>
+              <tbody id="tabla-sec-logs"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
